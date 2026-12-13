@@ -9,6 +9,9 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 * **Belarusian (`be`) translation**.
+* **Export storage tree to JSON** via the *Export to JSON* menu item (saves
+  either the full volume or the currently selected folder/app via the system
+  document picker, preserving Unicode names).
 
 ### Fixed
 

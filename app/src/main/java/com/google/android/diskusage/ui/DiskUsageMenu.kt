@@ -33,7 +33,8 @@ class DiskUsageMenu(val diskusage: DiskUsage) {
     var masterRoot: FileSystemSuperRoot? = null
     private var searchPattern: String? = null
     private val searchManager by lazy { SearchManager(this) }
-    private var selectedEntity: FileSystemEntry? = null
+    var selectedEntity: FileSystemEntry? = null
+    private set
     private var searchView: SearchView? = null
     private var origSearchBackground: Drawable? = null
     private lateinit var viewModel: DiskUsageViewModel
@@ -192,6 +193,10 @@ class DiskUsageMenu(val diskusage: DiskUsage) {
             viewModel.rendererButtonTitle.observe(diskusage) {
                 title = it
             }
+        }
+
+        menu.item(R.string.action_export_json) {
+            diskusage.requestExportJson()
         }
 
         menu.item(R.string.action_permissions) {
