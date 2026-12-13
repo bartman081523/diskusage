@@ -116,4 +116,6 @@
     <string name="no_file_manager_found_desc">No app can open this folder directly.\n\nPath:\n%1$s</string>
     <string name="button_copy_path">Copy path</string>
     <string name="path_copied">Path copied</string>
+    <string name="dialog_usage_access_optional_desc">To show exact data and cache sizes for installed apps, DiskUsage NG needs the "Usage access" permission.\n\nWithout it, only APK sizes are shown and app data will count toward System data.</string>
+    <string name="button_skip">Skip</string>
 </resources>

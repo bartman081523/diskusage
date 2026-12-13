@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+* **Non-blocking Usage access prompt on startup**: after "All files access" is
+  granted on app-capable volumes, users without Usage access are offered a
+  one-time dialog with *Open settings* or *Skip* (saved so skipping does not
+  prompt again or block startup on ROMs with quirky app-op toggles).
+
 ## [5.0.3] - 2026-11-19
 
 ### Changed
