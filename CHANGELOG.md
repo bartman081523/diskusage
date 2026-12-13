@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+* **Export storage tree to JSON** via the *Export to JSON* menu item (saves
+  either the full volume or the currently selected folder/app via the system
+  document picker, preserving Unicode names).
+
 ## [5.0.3] - 2026-11-19
 
 ### Changed

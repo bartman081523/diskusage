@@ -77,6 +77,11 @@ import java.util.Locale;
 
 import splitties.toast.ToastKt;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.lifecycle.LifecycleOwnerKt;
+import com.google.android.diskusage.utils.JsonExporter;
+
 public class DiskUsage extends LoadableActivity {
 
   // FIXME: wrap to direct requests to rendering thread
@@ -93,8 +98,45 @@ public class DiskUsage extends LoadableActivity {
 
   private String pathToDelete;
 
+
   public DiskUsageMenu menu = new DiskUsageMenu(this);
   RendererManager rendererManager = new RendererManager(this);
+
+  private final ActivityResultLauncher<String> exportJsonLauncher =
+      registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), uri -> {
+        if (uri != null && fileSystemState != null && fileSystemState.masterRoot != null) {
+          final FileSystemSuperRoot masterRoot = fileSystemState.masterRoot;
+          final FileSystemEntry selected = (menu != null) ? menu.getSelectedEntity() : null;
+          JsonExporter.exportAsync(
+              this,
+              uri,
+              masterRoot,
+              selected,
+              LifecycleOwnerKt.getLifecycleScope(this),
+              success -> {
+                if (success) {
+                  ToastKt.toast(getString(R.string.export_json_success, JsonExporter.getDisplayName(this, uri)));
+                } else {
+                  ToastKt.toast(R.string.export_json_error);
+                }
+                return kotlin.Unit.INSTANCE;
+              }
+          );
+        }
+      });
+
+  public void requestExportJson() {
+    String defaultFileName = "diskusage_export.json";
+    if (menu != null && menu.getSelectedEntity() != null && menu.getSelectedEntity().name != null) {
+      String sanitized = menu.getSelectedEntity().name
+          .trim()
+          .replaceAll("[^\\p{L}\\p{N}._-]+", "_");
+      defaultFileName = "diskusage_" + (sanitized.isEmpty() ? "export" : sanitized) + ".json";
+    }
+    exportJsonLauncher.launch(defaultFileName);
+  }
+
+
 
   @Override
   protected void onCreate(Bundle icicle) {

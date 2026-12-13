@@ -116,4 +116,7 @@
     <string name="no_file_manager_found_desc">No app can open this folder directly.\n\nPath:\n%1$s</string>
     <string name="button_copy_path">Copy path</string>
     <string name="path_copied">Path copied</string>
+    <string name="action_export_json">Export to JSON</string>
+    <string name="export_json_success">Exported to %s</string>
+    <string name="export_json_error">Export failed</string>
 </resources>
