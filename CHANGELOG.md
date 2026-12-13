@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+* **Belarusian (`be`) translation**.
+
 ### Fixed
 
 * **Storage permission was never requested on Android 6-10**: the startup check
