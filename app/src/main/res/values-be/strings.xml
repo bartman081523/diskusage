@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_description">DiskUsage NG знаходзіць файлы і каталогі, якія займаюць больш за ўсё месца, і дапамагае вызваліць памяць.</string>
+    <string name="scaning_directories">Сканаванне каталогаў…</string>
+    <string name="button_show">Паказаць</string>
+    <string name="button_delete">Выдаліць</string>
+    <string name="button_rescan">Перасканаваць</string>
+    <string name="button_cancel">Скасаваць</string>
+    <string name="button_background">У фон</string>
+    <string name="install_oi_file_manager">Усталюйце «Solid Explorer» для прагляду каталогаў</string>
+    <string name="title_for_path">%s</string>
+    <string name="title_in_oi_file_manager">Solid Explorer</string>
+    <string name="button_text_in_oi_file_manager">Вярнуцца ў DiskUsage</string>
+    <string name="no_viewer_found">Праграма для прагляду не знойдзена</string>
+    <string name="ask_to_delete_directory">Выдаліць каталог %s?</string>
+    <string name="ask_to_delete_file">Выдаліць файл %s?</string>
+    <string name="out_of_memory">Не хапае памяці!</string>
+    <string name="empty_or_missing_sdcard">SD-карта пустая або адсутнічае</string>
+    <string name="path_doesnt_exist">%s\nне існуе</string>
+    <string name="file_deleted">Файл выдалены</string>
+    <string name="error_file_wasnt_deleted">Памылка: файл не быў выдалены</string>
+    <string name="deleting_path">Выдаленне %s</string>
+    <string name="deleted_n_directories_and_n_files">Выдалена каталогаў: %1$d, файлаў: %2$d</string>
+    <string name="deleted_n_directories_and_files_and_canceled">Выдаленне скасавана: выдалена каталогаў — %1$d, файлаў — %2$d</string>
+    <string name="deleted_n_directories_and_n_files_and_failed">Памылка выдалення! Выдалена каталогаў: %1$d, файлаў: %2$d</string>
+    <string name="n_bytes">%d Б</string>
+    <string name="n_kilobytes">%d КіБ</string>
+    <string name="n_megabytes">%5.2f МіБ</string>
+    <string name="n_megabytes10">%5.1f МіБ</string>
+    <string name="n_megabytes100">%d МіБ</string>
+    <string name="n_gigabytes">%5.2f ГіБ</string>
+    <string name="n_gigabytes10">%5.1f ГіБ</string>
+    <string name="n_gigabytes100">%d ГіБ</string>
+    <string name="dir_name_size_num_dirs">%1$s (%2$s, %3$d кат.)</string>
+    <string name="dir_empty">%s (пуста)</string>
+    <string name="dir_name_size">%1$s (%2$s)</string>
+    <string name="apps_bulk_uninstall_not_supported">Масавае выдаленне праграм не падтрымліваецца</string>
+    <string name="app_storage">Сховішча праграм</string>
+    <string name="storage_card">Унутраная памяць</string>
+    <string name="delete_summary">Файлаў: %1$d, агульны памер: %2$s</string>
+    <string name="change_filter">Фільтр…</string>
+    <string name="apps_filter">Фільтр праграм</string>
+    <string name="internal_only">Толькі ўнутраная памяць</string>
+    <string name="internal_only_desc">Выключыць даныя, якія захоўваюцца на SD-карце</string>
+    <string name="show_apk">Паказваць APK</string>
+    <string name="show_apk_desc">Адлюстроўваць файлы праграм.</string>
+    <string name="show_data">Паказваць даныя</string>
+    <string name="show_data_desc">Адлюстроўваць месца, выдзеленае для даных праграм.</string>
+    <string name="show_dalvikcache">Паказваць DalvikCache</string>
+    <string name="show_dalvikcache_desc">Адлюстроўваць DalvikCache, выдзелены для праграм у раздзеле даных.</string>
+    <string name="show_cache">Паказваць кэш</string>
+    <string name="show_cache_desc">Кэш праграм выкарыстоўвае асобны раздзел і не можа выкарыстоўвацца для APK і даных.</string>
+    <string name="select_apps">Выбраць праграмы</string>
+    <string name="select_storage">Выбраць сховішча</string>
+    <string name="button_search">Пошук</string>
+    <string name="graph_free_space">Вольнае месца</string>
+    <string name="graph_system_data">Сістэмныя даныя</string>
+    <string name="ask_view">Прагляд</string>
+    <string name="dialog_usage_access_title">Патрэбны доступ да даных пра выкарыстанне</string>
+    <string name="dialog_usage_access_desc">Дазволіць DiskUsage атрымаць спіс усталяваных праграм?</string>
+    <string name="dialog_external_storage_access_error">Доступ да знешняга сховішча забаронены.</string>
+    <string name="dialog_ask_filemanager_title">Адсутнічае сумяшчальны файлавы менеджар</string>
+    <string name="dialog_ask_filemanager_desc">Сумяшчальны файлавы менеджар не знойдзены.\n\nПапрасіце распрацоўшчыка вашага ўлюбёнага файлавага менеджара аб інтэграцыі з DiskUsage або ўсталюйце:\n * Solid Explorer\n * OI File Manager</string>
+    <string name="button_install_filemanager">Усталяваць Solid Explorer</string>
+    <string name="graph_media">Медыя</string>
+    <string name="graph_apps">Праграмы</string>
+    <string name="warn_on_file_select">Падвойны націск — адкрыць, меню — дадатковыя дзеянні</string>
+    <string-array name="select_apps">
+        <item>На прыладзе.</item>
+        <item>На SD-карце.</item>
+        <item>Абодва варыянты.</item>
+    </string-array>
+    <string-array name="select_storage">
+        <item>Паказваць памяць прылады.</item>
+        <item>Паказваць памяць SD-карты.</item>
+        <item>Паказваць абодва варыянты.</item>
+    </string-array>
+    <string name="about_view_source_code"><![CDATA[Глядзець зыходны код на %s]]></string>
+    <string name="action_about">Пра праграму</string>
+    <string name="rederer">Рэндэрар</string>
+    <string name="software_renderer">Праграмны рэндэрар</string>
+    <string name="hardware_renderer">Апаратны рэндэрар</string>
+    <string name="dialog_all_files_access_title">Патрэбны доступ да ўсіх файлаў</string>
+    <string name="dialog_all_files_access_desc">Каб прааналізаваць усё сховішча, DiskUsage NG патрэбны дазвол «Доступ да ўсіх файлаў».\n\nАдкрыйце Налады і дазвольце доступ для DiskUsage, потым вярніцеся на гэты экран.</string>
+    <string name="show_hide_mount_points">Паказаць/схаваць пункты мантавання</string>
+    <string name="root_required">Патрэбны root-доступ</string>
+    <string name="usage_info">Выкарыстана %1$s з %2$s (%3$d%%)</string>
+    <string name="usage_info_unknown">Выкарыстана &lt;няма інфармацыі&gt;</string>
+    <string name="scan_interrupted">Сканаванне перапынена</string>
+    <string name="action_permissions">Дазволы</string>
+    <string name="permission_granted">дадзены</string>
+    <string name="permission_denied">не дадзены</string>
+    <string name="permissions_dialog_message">Доступ да ўсіх файлаў: %1$s\nДоступ да даных пра выкарыстанне: %2$s\n\nДоступ да ўсіх файлаў патрэбны, каб DiskUsage NG мог чытаць кожную папку. Без яго бачныя толькі ўласныя файлы праграмы.\n\nДоступ да даных пра выкарыстанне неабавязковы і толькі павышае дакладнасць памераў праграм.\n\nАбодва дазволы спецыяльныя, таму звычайны спіс дазволаў у наладах праграмы ў Android застаецца пустым.</string>
+    <string name="button_all_files_access">Доступ да ўсіх файлаў</string>
+    <string name="button_usage_access">Доступ да выкарыстання</string>
+    <string name="button_open_settings">Адкрыць налады</string>
+    <string name="no_file_manager_found_desc">Ніводная праграма не можа адкрыць гэтую папку наўпрост.\n\nШлях:\n%1$s</string>
+    <string name="button_copy_path">Скапіяваць шлях</string>
+    <string name="path_copied">Шлях скапіяваны</string>
+</resources>

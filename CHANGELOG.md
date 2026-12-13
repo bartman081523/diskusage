@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+* **Belarusian (`be`) translation**.
+
 ## [5.0.3] - 2026-11-19
 
 ### Changed
