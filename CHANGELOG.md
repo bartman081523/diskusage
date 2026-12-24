@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+* **Storage permission was never requested on Android 6-10**: the startup check
+  only looked at "All files access", which is not applicable below Android 11
+  and returned `true` there. `PermissionRequestActivity` now asks for
+  `READ_EXTERNAL_STORAGE`/`WRITE_EXTERNAL_STORAGE` on Android 6-10 and reports
+  the real storage access state in *menu → Permissions*.
+
 ## [5.0.3] - 2026-11-19
 
 ### Changed

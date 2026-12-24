@@ -19,7 +19,9 @@
 
 package com.google.android.diskusage.ui;
 
+import android.Manifest;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -35,11 +37,13 @@ import splitties.toast.ToastKt;
 /**
  * Makes sure the app can read the storage before {@link DiskUsage} starts.
  *
- * Only "All files access" (Android 11+) is mandatory — without it the scanner
- * sees nothing but the app's own directory. Usage access is optional (exact app
- * sizes) and is therefore not requested here any more: blocking on it confused
- * users on ROMs like HyperOS, where the toggle does not always map to the app
- * op. It can be granted later from within the graph (menu → Permissions).
+ * On Android 11+ "All files access" is mandatory — without it the scanner sees
+ * nothing but the app's own directory. On Android 6-10 the classic
+ * READ/WRITE_EXTERNAL_STORAGE runtime permissions are requested instead.
+ * Usage access is optional (exact app sizes) and is therefore not requested
+ * here any more: blocking on it confused users on ROMs like HyperOS, where the
+ * toggle does not always map to the app op. It can be granted later from within
+ * the graph (menu → Permissions).
  */
 public class PermissionRequestActivity extends AppCompatActivity {
     private static final int DISKUSAGE_REQUEST_CODE = 10;
@@ -48,7 +52,14 @@ public class PermissionRequestActivity extends AppCompatActivity {
 
     private final ActivityResultLauncher<String[]> legacyStoragePermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
-                    result -> forwardToDiskUsage());
+                    result -> {
+                        if (Permissions.hasStorageAccess(this)) {
+                            forwardToDiskUsage();
+                        } else {
+                            ToastKt.toast(R.string.dialog_external_storage_access_error);
+                            finish();
+                        }
+                    });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,10 +81,12 @@ public class PermissionRequestActivity extends AppCompatActivity {
             return;
         }
 
-        if (Permissions.hasAllFilesAccess()) {
+        if (Permissions.hasStorageAccess(this)) {
             forwardToDiskUsage();
-        } else {
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             showAllFilesAccessDialog();
+        } else {
+            requestLegacyStoragePermission();
         }
     }
 
@@ -82,7 +95,7 @@ public class PermissionRequestActivity extends AppCompatActivity {
         super.onResume();
         // Re-check instead of relying on the result callback: several ROMs do not
         // deliver it, or return the user to a different task.
-        if (!forwarded && Permissions.hasAllFilesAccess()) {
+        if (!forwarded && Permissions.hasStorageAccess(this)) {
             forwardToDiskUsage();
         }
     }
@@ -92,18 +105,22 @@ public class PermissionRequestActivity extends AppCompatActivity {
                 .setTitle(R.string.dialog_all_files_access_title)
                 .setMessage(R.string.dialog_all_files_access_desc)
                 .setPositiveButton(R.string.button_open_settings, (dialog, which) -> {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         Permissions.openAllFilesAccessSettings(this);
                     } else {
-                        legacyStoragePermissionLauncher.launch(new String[] {
-                                android.Manifest.permission.READ_EXTERNAL_STORAGE,
-                                android.Manifest.permission.WRITE_EXTERNAL_STORAGE
-                        });
+                        requestLegacyStoragePermission();
                     }
                 })
                 .setNegativeButton(android.R.string.cancel, (dialog, which) -> finish())
                 .setOnCancelListener(dialog -> finish())
                 .show();
+    }
+
+    private void requestLegacyStoragePermission() {
+        legacyStoragePermissionLauncher.launch(new String[] {
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+        });
     }
 
     public void forwardToDiskUsage() {

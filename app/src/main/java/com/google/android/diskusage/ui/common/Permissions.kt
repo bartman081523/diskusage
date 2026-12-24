@@ -1,22 +1,28 @@
 package com.google.android.diskusage.ui.common
 
+import android.Manifest
 import android.app.Activity
 import android.app.AppOpsManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Process
 import android.provider.Settings
+import androidx.core.content.ContextCompat
 import timber.log.Timber
 
 /**
- * Central place for the two special permissions the analyser needs.
+ * Central place for the permissions the analyser needs.
  *
- * Both are "app ops" and are not listed under *Settings → Apps → Permissions*,
- * which is why the app shows their state itself (menu → Permissions).
+ * Storage access is an "All files access" app-op on Android 11+ and the
+ * classic READ/WRITE_EXTERNAL_STORAGE runtime permissions on Android 6-10.
+ * Usage access is an app-op on all versions. Special app-ops are not listed
+ * under *Settings → Apps → Permissions*, which is why the app shows their
+ * state itself (menu → Permissions).
  */
 object Permissions {
 
@@ -30,6 +36,41 @@ object Permissions {
             false
         }
     }
+
+    /**
+     * True when the app can read shared storage on the running Android version.
+     *
+     * Android 11+ uses "All files access"; Android 6-10 requires the
+     * READ_EXTERNAL_STORAGE runtime permission. Checking only
+     * [hasAllFilesAccess] returned `true` on Android 6-10 and skipped the
+     * legacy permission request entirely.
+     */
+    @JvmStatic
+    fun hasStorageAccess(context: Context): Boolean {
+        val readGranted = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            true
+        } else {
+            ContextCompat.checkSelfPermission(
+                context, Manifest.permission.READ_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+        return hasStorageAccess(Build.VERSION.SDK_INT, hasAllFilesAccess(), readGranted)
+    }
+
+    /** Pure platform-selection logic for [hasStorageAccess]. */
+    @JvmStatic
+    fun hasStorageAccess(sdkInt: Int, allFilesAccess: Boolean, readGranted: Boolean): Boolean {
+        return when {
+            sdkInt >= Build.VERSION_CODES.R -> allFilesAccess
+            sdkInt < Build.VERSION_CODES.M -> true
+            else -> readGranted
+        }
+    }
+
+    /** True on Android 6-10, where runtime storage permissions are required. */
+    @JvmStatic
+    fun requiresLegacyStoragePermission(sdkInt: Int): Boolean =
+        sdkInt >= Build.VERSION_CODES.M && sdkInt < Build.VERSION_CODES.R
 
     /**
      * Usage access, needed only for exact per-app data sizes.
@@ -85,6 +126,24 @@ object Permissions {
             !stats.isNullOrEmpty()
         } catch (t: Throwable) {
             false
+        }
+    }
+
+    @JvmStatic
+    fun openStorageSettings(activity: Activity) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            openAllFilesAccessSettings(activity)
+            return
+        }
+        try {
+            activity.startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.parse("package:" + activity.packageName))
+            )
+        } catch (t: Throwable) {
+            runCatching {
+                activity.startActivity(Intent(Settings.ACTION_APPLICATION_SETTINGS))
+            }
         }
     }
 

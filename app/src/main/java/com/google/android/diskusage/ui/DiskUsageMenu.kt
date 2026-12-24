@@ -251,15 +251,16 @@ class DiskUsageMenu(val diskusage: DiskUsage) {
     }
 
     /**
-     * Shows the state of the two special permissions and links to the right
-     * system settings. Both are app-ops, so Android's own "Permissions" screen
-     * for the app lists nothing — which used to look like "no permissions
-     * requested".
+     * Shows the state of storage and usage access and links to the right system
+     * settings. On Android 11+ both are app-ops, so Android's own "Permissions"
+     * screen for the app lists nothing — which used to look like "no permissions
+     * requested". On Android 6-10 storage access is the classic runtime
+     * permission.
      */
     private fun showPermissionsDialog() {
         val granted = diskusage.getString(R.string.permission_granted)
         val denied = diskusage.getString(R.string.permission_denied)
-        val allFiles = Permissions.hasAllFilesAccess()
+        val allFiles = Permissions.hasStorageAccess(diskusage)
         val usage = Permissions.hasUsageAccess(diskusage)
         AlertDialog.Builder(diskusage)
             .setTitle(R.string.action_permissions)
@@ -271,7 +272,7 @@ class DiskUsageMenu(val diskusage: DiskUsage) {
                 )
             )
             .setPositiveButton(R.string.button_all_files_access) { _, _ ->
-                Permissions.openAllFilesAccessSettings(diskusage)
+                Permissions.openStorageSettings(diskusage)
             }
             .setNeutralButton(R.string.button_usage_access) { _, _ ->
                 Permissions.openUsageAccessSettings(diskusage)
