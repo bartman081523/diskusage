@@ -102,4 +102,7 @@
     <string name="no_file_manager_found_desc">Keine App kann diesen Ordner direkt öffnen.\n\nPfad:\n%1$s</string>
     <string name="button_copy_path">Pfad kopieren</string>
     <string name="path_copied">Pfad kopiert</string>
+    <string name="dialog_usage_access_title">Nutzungsdaten-Zugriff benötigt</string>
+    <string name="dialog_usage_access_optional_desc">Um exakte Daten- und Cache-Größen für installierte Apps anzuzeigen, benötigt DiskUsage NG die Berechtigung „Nutzungsdaten-Zugriff“.\n\nOhne sie werden nur APK-Größen angezeigt und App-Daten zählen zu den Systemdaten.</string>
+    <string name="button_skip">Überspringen</string>
 </resources>

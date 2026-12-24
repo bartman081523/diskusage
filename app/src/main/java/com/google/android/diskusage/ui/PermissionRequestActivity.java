@@ -21,6 +21,7 @@ package com.google.android.diskusage.ui;
 
 import android.Manifest;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.Bundle;
 import androidx.activity.result.ActivityResultLauncher;
@@ -35,26 +36,42 @@ import com.google.android.diskusage.ui.common.Permissions;
 import splitties.toast.ToastKt;
 
 /**
- * Makes sure the app can read the storage before {@link DiskUsage} starts.
+ * Makes sure the app can read the storage before {@link DiskUsage} starts,
+ * and offers optional Usage access once.
  *
- * On Android 11+ "All files access" is mandatory — without it the scanner sees
- * nothing but the app's own directory. On Android 6-10 the classic
- * READ/WRITE_EXTERNAL_STORAGE runtime permissions are requested instead.
- * Usage access is optional (exact app sizes) and is therefore not requested
- * here any more: blocking on it confused users on ROMs like HyperOS, where the
- * toggle does not always map to the app op. It can be granted later from within
- * the graph (menu → Permissions).
+ * Storage access is mandatory:
+ * <ul>
+ *   <li>Android 11+: "All files access" (app-op), shown as an explanatory
+ *       dialog with a shortcut to Settings.</li>
+ *   <li>Android 6-10: the classic READ/WRITE_EXTERNAL_STORAGE runtime
+ *       permissions, requested directly.</li>
+ * </ul>
+ *
+ * Usage access is optional (exact per-app data sizes). Once storage access is
+ * granted on an app-capable volume (Android 8+), a one-time dialog offers
+ * "Open settings" or "Skip". Skipping is persisted, so users are never blocked
+ * or prompted again. Usage access can also be granted later via
+ * menu → Permissions.
  */
 public class PermissionRequestActivity extends AppCompatActivity {
     private static final int DISKUSAGE_REQUEST_CODE = 10;
+    private static final String PREFS_NAME = "permissions_prefs";
+    private static final String KEY_USAGE_PROMPT_DISMISSED = "usage_prompt_dismissed";
 
     private boolean forwarded = false;
+    private boolean hasApps = false;
+    private boolean waitingForUsageSettings = false;
+    private boolean legacyStoragePermissionLaunched = false;
+    private boolean pausedSinceStorageRequest = false;
+    private AlertDialog activeDialog = null;
 
     private final ActivityResultLauncher<String[]> legacyStoragePermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(),
                     result -> {
+                        legacyStoragePermissionLaunched = false;
+                        pausedSinceStorageRequest = false;
                         if (Permissions.hasStorageAccess(this)) {
-                            forwardToDiskUsage();
+                            checkNextPermissionOrForward();
                         } else {
                             ToastKt.toast(R.string.dialog_external_storage_access_error);
                             finish();
@@ -80,39 +97,146 @@ public class PermissionRequestActivity extends AppCompatActivity {
             finish();
             return;
         }
+        hasApps = mountPoint.hasApps();
 
-        if (Permissions.hasStorageAccess(this)) {
-            forwardToDiskUsage();
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            showAllFilesAccessDialog();
-        } else {
-            requestLegacyStoragePermission();
-        }
+        checkNextPermissionOrForward();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        // Re-check instead of relying on the result callback: several ROMs do not
-        // deliver it, or return the user to a different task.
-        if (!forwarded && Permissions.hasStorageAccess(this)) {
-            forwardToDiskUsage();
+        if (forwarded || isFinishing()) return;
+
+        if (Permissions.hasStorageAccess(this)) {
+            if (waitingForUsageSettings) {
+                waitingForUsageSettings = false;
+                if (needsUsageAccessPrompt()) {
+                    showUsageAccessDialog();
+                    return;
+                }
+            }
+            // Re-check instead of relying on the result callback: several ROMs
+            // do not deliver it, or return the user to a different task.
+            checkNextPermissionOrForward();
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (activeDialog == null || !activeDialog.isShowing()) {
+                showAllFilesAccessDialog();
+            }
+        } else if (legacyStoragePermissionLaunched) {
+            if (pausedSinceStorageRequest) {
+                // Returned from the system permission dialog without a result
+                // callback and without the permission: handle denial here.
+                legacyStoragePermissionLaunched = false;
+                pausedSinceStorageRequest = false;
+                ToastKt.toast(R.string.dialog_external_storage_access_error);
+                finish();
+            }
+        } else {
+            checkNextPermissionOrForward();
         }
     }
 
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (legacyStoragePermissionLaunched) {
+            pausedSinceStorageRequest = true;
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        dismissActiveDialog();
+        super.onDestroy();
+    }
+
+    private void dismissActiveDialog() {
+        if (activeDialog != null && activeDialog.isShowing()) {
+            activeDialog.dismiss();
+        }
+        activeDialog = null;
+    }
+
+    private boolean needsUsageAccessPrompt() {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        return Permissions.shouldPromptUsageAccess(
+                Build.VERSION.SDK_INT,
+                hasApps,
+                Permissions.hasUsageAccess(this),
+                prefs.getBoolean(KEY_USAGE_PROMPT_DISMISSED, false)
+        );
+    }
+
+    private void markUsagePromptDismissed() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_USAGE_PROMPT_DISMISSED, true)
+                .apply();
+    }
+
+    private void checkNextPermissionOrForward() {
+        if (forwarded) return;
+
+        if (!Permissions.hasStorageAccess(this)) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                if (activeDialog == null || !activeDialog.isShowing()) {
+                    showAllFilesAccessDialog();
+                }
+            } else if (!legacyStoragePermissionLaunched) {
+                legacyStoragePermissionLaunched = true;
+                requestLegacyStoragePermission();
+            }
+            return;
+        }
+
+        if (needsUsageAccessPrompt()) {
+            if (activeDialog == null || !activeDialog.isShowing()) {
+                showUsageAccessDialog();
+            }
+            return;
+        }
+
+        dismissActiveDialog();
+        forwardToDiskUsage();
+    }
+
     private void showAllFilesAccessDialog() {
-        new AlertDialog.Builder(this)
+        dismissActiveDialog();
+        activeDialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.dialog_all_files_access_title)
                 .setMessage(R.string.dialog_all_files_access_desc)
                 .setPositiveButton(R.string.button_open_settings, (dialog, which) -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        Permissions.openAllFilesAccessSettings(this);
-                    } else {
-                        requestLegacyStoragePermission();
-                    }
+                    activeDialog = null;
+                    Permissions.openAllFilesAccessSettings(this);
                 })
                 .setNegativeButton(android.R.string.cancel, (dialog, which) -> finish())
                 .setOnCancelListener(dialog -> finish())
+                .show();
+    }
+
+    private void showUsageAccessDialog() {
+        dismissActiveDialog();
+        activeDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_usage_access_title)
+                .setMessage(R.string.dialog_usage_access_optional_desc)
+                .setPositiveButton(R.string.button_open_settings, (dialog, which) -> {
+                    activeDialog = null;
+                    waitingForUsageSettings = true;
+                    Permissions.openUsageAccessSettings(this);
+                })
+                .setNegativeButton(R.string.button_skip, (dialog, which) -> {
+                    activeDialog = null;
+                    markUsagePromptDismissed();
+                    forwardToDiskUsage();
+                })
+                .setOnCancelListener(dialog -> {
+                    activeDialog = null;
+                    markUsagePromptDismissed();
+                    forwardToDiskUsage();
+                })
                 .show();
     }
 
@@ -126,6 +250,7 @@ public class PermissionRequestActivity extends AppCompatActivity {
     public void forwardToDiskUsage() {
         if (forwarded) return;
         forwarded = true;
+        dismissActiveDialog();
         Intent input = getIntent();
         Intent diskusage = new Intent(this, DiskUsage.class);
         diskusage.putExtra(DiskUsage.KEY_KEY, input.getStringExtra(DiskUsage.KEY_KEY));

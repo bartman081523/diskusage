@@ -119,4 +119,6 @@
     <string name="action_export_json">Export to JSON</string>
     <string name="export_json_success">Exported to %s</string>
     <string name="export_json_error">Export failed</string>
+    <string name="dialog_usage_access_optional_desc">To show exact data and cache sizes for installed apps, DiskUsage NG needs the "Usage access" permission.\n\nWithout it, only APK sizes are shown and app data will count toward System data.</string>
+    <string name="button_skip">Skip</string>
 </resources>

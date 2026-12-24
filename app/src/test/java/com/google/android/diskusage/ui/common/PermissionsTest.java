@@ -36,4 +36,20 @@ public class PermissionsTest {
   public void storageAccessIsAlwaysTrueBelowAndroid6() {
     assertTrue(Permissions.hasStorageAccess(21, false, false));
   }
+
+  @Test
+  public void usageAccessPromptOnlyOnOreoPlusWithAppsAndMissingAndNotDismissed() {
+    // Android 9 fresh install: prompt.
+    assertTrue(Permissions.shouldPromptUsageAccess(28, true, false, false));
+    // Already granted -> no prompt.
+    assertFalse(Permissions.shouldPromptUsageAccess(28, true, true, false));
+    // Previously skipped -> no prompt.
+    assertFalse(Permissions.shouldPromptUsageAccess(28, true, false, true));
+    // Volume without apps -> no prompt.
+    assertFalse(Permissions.shouldPromptUsageAccess(28, false, false, false));
+    // Android 7 (API 25) -> no prompt.
+    assertFalse(Permissions.shouldPromptUsageAccess(25, true, false, false));
+    // Android 8 (API 26) -> prompt.
+    assertTrue(Permissions.shouldPromptUsageAccess(26, true, false, false));
+  }
 }

@@ -73,6 +73,25 @@ object Permissions {
         sdkInt >= Build.VERSION_CODES.M && sdkInt < Build.VERSION_CODES.R
 
     /**
+     * Whether to offer the optional Usage access prompt to the user.
+     *
+     * Only offered on Android 8+ (API 26), on volumes that list apps, when
+     * Usage access is still missing, and while the user has not dismissed it.
+     */
+    @JvmStatic
+    fun shouldPromptUsageAccess(
+        sdkInt: Int,
+        hasApps: Boolean,
+        hasUsageAccess: Boolean,
+        dismissed: Boolean
+    ): Boolean {
+        return hasApps &&
+            sdkInt >= Build.VERSION_CODES.O &&
+            !hasUsageAccess &&
+            !dismissed
+    }
+
+    /**
      * Usage access, needed only for exact per-app data sizes.
      *
      * `AppOpsManager.checkOpNoThrow` reports `MODE_DEFAULT` on several ROMs

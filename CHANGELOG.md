@@ -13,6 +13,13 @@ All notable changes to this project are documented here. The format follows
   either the full volume or the currently selected folder/app via the system
   document picker, preserving Unicode names).
 
+### Changed
+
+* **One-time optional Usage access prompt**: after storage access is granted on
+  an app-capable volume (Android 8+), users without Usage access are offered a
+  non-blocking dialog with *Open settings* or *Skip*. Skipping is persisted and
+  never blocks startup.
+
 ### Fixed
 
 * **Storage permission was never requested on Android 6-10**: the startup check
