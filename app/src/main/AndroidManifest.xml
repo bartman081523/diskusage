@@ -42,6 +42,8 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="resource/folder" />
         </intent>
+        <!-- Samsung MyFiles is used to open folders directly on Android 7.1-9. -->
+        <package android:name="com.sec.android.app.myfiles" />
     </queries>
 
     <supports-screens

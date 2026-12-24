@@ -25,6 +25,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+* **"Show" on a folder crashed the system Files app on Android 7.1-9**:
+  DocumentsUI's `Metrics.sanitizeRoot()` calls `DocumentsContract.getRootId()` on
+  document URIs and throws `IllegalArgumentException: Invalid URI` (fixed in
+  Android 10 via `getRootIdSafely()`). On Android 7.1-9 folders now open
+  directly in Samsung MyFiles with the exact path when available, then in
+  third-party file managers, or fall back to a crash-free root URI; Android
+  10+ keeps the external-storage document URI.
 * **Storage permission was never requested on Android 6-10**: the startup check
   only looked at "All files access", which is not applicable below Android 11
   and returned `true` there. `PermissionRequestActivity` now asks for

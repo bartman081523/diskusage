@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="root" path="/"/>
+    <external-path name="root" path="/" />
+    <!-- Removable SD cards / USB volumes (e.g. /storage/47ED-0DCE). The
+         path is relative to the filesystem root, so "storage" maps to
+         /storage and only exposes shared storage volumes. -->
+    <root-path name="storage_root" path="storage" />
 </paths>

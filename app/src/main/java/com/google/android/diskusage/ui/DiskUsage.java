@@ -80,6 +80,7 @@ import splitties.toast.ToastKt;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.lifecycle.LifecycleOwnerKt;
+import com.google.android.diskusage.utils.FolderViewHelper;
 import com.google.android.diskusage.utils.JsonExporter;
 
 public class DiskUsage extends LoadableActivity {
@@ -405,20 +406,39 @@ public class DiskUsage extends LoadableActivity {
    * Opens a directory in a file manager.
    *
    * Android has no standard "show this folder" intent, and most file managers
-   * do not register for a {@code content://} URI of a foreign provider. The
-   * reliable route is the system documents provider: a document URI of the
-   * "externalstorage" provider plus {@code vnd.android.document/directory} opens
-   * the preinstalled Files app directly at that folder. The generic intents are
-   * still tried first-but-one so third-party managers keep working, and a
-   * copy-path dialog is offered when nothing can handle the folder.
+   * do not register for a {@code content://} URI of a foreign provider. On
+   * Android 10+ a document URI of the "externalstorage" provider plus
+   * {@code vnd.android.document/directory} opens the preinstalled Files app
+   * directly at that folder. On Android 7.1-9 (API 25-28) DocumentsUI crashes
+   * in {@code Metrics.sanitizeRoot()} on document URIs, so Samsung MyFiles is
+   * used with the explicit path when present, then generic file managers and a
+   * crash-free root URI. A copy-path dialog is offered when nothing handles it.
    */
   private void viewDirectory(Uri uri, @NonNull File folder) {
-    Intent documents = documentsIntent(folder);
-    Timber.d("viewDirectory: folder=%s documentsIntent=%s", folder, documents);
-    if (documents != null) {
-      boolean started = startViewIntent(documents);
-      Timber.d("viewDirectory: documents intent started=%s", started);
-      if (started) return;
+    final String path = folder.getAbsolutePath();
+    final File primary = Environment.getExternalStorageDirectory();
+    final String primaryPath = primary == null ? null : primary.getAbsolutePath();
+    final String rootId = FolderViewHelper.buildRootId(path, primaryPath);
+    final boolean documentUriSafe =
+        FolderViewHelper.documentsDocumentUriIsSafe(Build.VERSION.SDK_INT);
+
+    if (!documentUriSafe && rootId != null
+        && FolderViewHelper.preferSamsungMyFiles(Build.VERSION.SDK_INT)) {
+      Intent myfiles = samsungMyFilesIntent(path);
+      if (myfiles != null && startViewIntent(myfiles)) {
+        Timber.d("viewDirectory: opened via Samsung MyFiles, folder=%s", path);
+        return;
+      }
+    }
+
+    if (documentUriSafe) {
+      Intent documents = documentsIntent(folder);
+      Timber.d("viewDirectory: folder=%s documentsIntent=%s", folder, documents);
+      if (documents != null) {
+        boolean started = startViewIntent(documents);
+        Timber.d("viewDirectory: documents intent started=%s", started);
+        if (started) return;
+      }
     }
 
     // Third-party file managers that accept any provider (Material Files & co).
@@ -437,7 +457,26 @@ public class DiskUsage extends LoadableActivity {
     } catch (ActivityNotFoundException | SecurityException ignored) {
     }
 
-    showNoFileManagerDialog(folder.getAbsolutePath());
+    // Android 7.1-9: root URIs are accepted by DocumentsContract.getRootId and
+    // open the Files app at the storage volume without crashing.
+    if (!documentUriSafe && rootId != null) {
+      Intent root = documentsRootIntent(rootId);
+      if (root != null && startViewIntent(root)) return;
+    }
+
+    showNoFileManagerDialog(path);
+  }
+
+  private Intent samsungMyFilesIntent(@NonNull String folderPath) {
+    try {
+      Intent intent = new Intent(FolderViewHelper.SAMSUNG_MYFILES_ACTION);
+      intent.setPackage(FolderViewHelper.SAMSUNG_MYFILES_PACKAGE);
+      intent.putExtra(FolderViewHelper.SAMSUNG_MYFILES_START_PATH_EXTRA, folderPath);
+      return intent;
+    } catch (Throwable t) {
+      Timber.w(t, "Cannot build Samsung MyFiles intent for %s", folderPath);
+      return null;
+    }
   }
 
   /**
@@ -447,25 +486,9 @@ public class DiskUsage extends LoadableActivity {
    */
   private Intent documentsIntent(@NonNull File folder) {
     final String path = folder.getAbsolutePath();
-    String docId = null;
-
-    File primary = Environment.getExternalStorageDirectory();
-    if (primary != null) {
-      String primaryPath = primary.getAbsolutePath();
-      if (path.equals(primaryPath)) {
-        docId = "primary:";
-      } else if (path.startsWith(primaryPath + "/")) {
-        docId = "primary:" + path.substring(primaryPath.length() + 1);
-      }
-    }
-    if (docId == null && path.startsWith("/storage/")) {
-      // Removable / USB volume: /storage/<UUID>/<relative path>
-      String[] parts = path.split("/", 4);
-      if (parts.length >= 3 && parts[2].length() > 0 && !parts[2].equals("emulated")
-          && !parts[2].equals("self")) {
-        docId = parts[2] + ":" + (parts.length > 3 ? parts[3] : "");
-      }
-    }
+    final File primary = Environment.getExternalStorageDirectory();
+    final String primaryPath = primary == null ? null : primary.getAbsolutePath();
+    final String docId = FolderViewHelper.buildDocumentId(path, primaryPath);
     if (docId == null) return null;
 
     try {
@@ -478,6 +501,24 @@ public class DiskUsage extends LoadableActivity {
       return intent;
     } catch (Throwable t) {
       Timber.w(t, "Cannot build documents URI for %s", path);
+      return null;
+    }
+  }
+
+  /**
+   * Builds a {@code content://com.android.externalstorage.documents/root/<id>}
+   * URI for [rootId]. Unlike document URIs, root URIs are handled without
+   * crashing by DocumentsUI on Android 7.1-9.
+   */
+  private Intent documentsRootIntent(@NonNull String rootId) {
+    try {
+      Uri rootUri =
+          DocumentsContract.buildRootUri("com.android.externalstorage.documents", rootId);
+      Intent intent = new Intent(Intent.ACTION_VIEW);
+      intent.setDataAndType(rootUri, DocumentsContract.Document.MIME_TYPE_DIR);
+      return intent;
+    } catch (Throwable t) {
+      Timber.w(t, "Cannot build documents root URI for %s", rootId);
       return null;
     }
   }
