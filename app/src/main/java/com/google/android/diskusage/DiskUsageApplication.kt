@@ -1,6 +1,9 @@
 package com.google.android.diskusage
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
+import com.google.android.diskusage.utils.UpdatePrompt
 import timber.log.Timber
 
 class DiskUsageApplication: Application() {
@@ -13,6 +16,19 @@ class DiskUsageApplication: Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityResumed(activity: Activity) {
+                UpdatePrompt.onActivityResumed(activity)
+            }
+            override fun onActivityPaused(activity: Activity) {
+                UpdatePrompt.onActivityPaused(activity)
+            }
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
         try {
             if (BuildConfig.DEBUG) {
                 Timber.plant(

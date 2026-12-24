@@ -105,4 +105,8 @@
     <string name="dialog_usage_access_title">Nutzungsdaten-Zugriff benötigt</string>
     <string name="dialog_usage_access_optional_desc">Um exakte Daten- und Cache-Größen für installierte Apps anzuzeigen, benötigt DiskUsage NG die Berechtigung „Nutzungsdaten-Zugriff“.\n\nOhne sie werden nur APK-Größen angezeigt und App-Daten zählen zu den Systemdaten.</string>
     <string name="button_skip">Überspringen</string>
+    <string name="dialog_update_title">Update verfügbar</string>
+    <string name="dialog_update_desc">Eine neuere Version von DiskUsage NG ist verfügbar (%1$s).</string>
+    <string name="button_update">Aktualisieren</string>
+    <string name="button_later">Später</string>
 </resources>

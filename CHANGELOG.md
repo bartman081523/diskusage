@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows
 * **Export storage tree to JSON** via the *Export to JSON* menu item (saves
   either the full volume or the currently selected folder/app via the system
   document picker, preserving Unicode names).
+* **Automatic update check on startup**: the app compares its version with the
+  latest GitHub release and, only when a newer version is available, shows a
+  small dialog with *Update* (opens the latest release page) and *Later*.
 
 ### Changed
 
