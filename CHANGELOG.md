@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+* **Apps moved to the external SD card are now shown on the SD card volume**:
+  apps moved via legacy App2SD (`/mnt/asec` / `FLAG_EXTERNAL_STORAGE`) or
+  adoptable storage now appear under *Apps* when scanning the external SD card
+  (with their APK/storage footprint and SD-card `Android/data` / `OBB` folders)
+  instead of disappearing into *System data*.
 * **Belarusian (`be`) translation**.
 * **Export storage tree to JSON** via the *Export to JSON* menu item (saves
   either the full volume or the currently selected folder/app via the system

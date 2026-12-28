@@ -50,13 +50,19 @@ public class MountPoint {
   private final String title;
   private final String root;
   private final boolean forceHasApps;
+  private final boolean removable;
 
   private static boolean init = false;
 
   MountPoint(String title, String root, boolean forceHasApps) {
+    this(title, root, forceHasApps, false);
+  }
+
+  MountPoint(String title, String root, boolean forceHasApps, boolean removable) {
     this.title = title;
     this.root = root;
     this.forceHasApps = forceHasApps;
+    this.removable = removable;
   }
 
   public String getRoot() {
@@ -82,6 +88,10 @@ public class MountPoint {
 
   public boolean hasApps() {
     return forceHasApps;
+  }
+
+  public boolean isRemovable() {
+    return removable;
   }
 
   private static List<MountPoint> mountPoints = new ArrayList<>();
@@ -127,7 +137,7 @@ public class MountPoint {
           String title = primary
               ? context.getString(R.string.storage_card)
               : (description != null && description.length() > 0 ? description : path);
-          result.add(new MountPoint(title, path, primary));
+          result.add(new MountPoint(title, path, primary, volume.isRemovable()));
         }
       }
     }
@@ -141,7 +151,7 @@ public class MountPoint {
       if (path == null || !seen.add(VolumePathHelper.canonical(path))) continue;
       boolean internal = !dir.isExternalStorageRemovable();
       String title = internal ? context.getString(R.string.storage_card) : path;
-      result.add(new MountPoint(title, path, internal));
+      result.add(new MountPoint(title, path, internal, dir.isExternalStorageRemovable()));
     }
 
     // 3. Always offer the primary shared storage, even if the two sources above

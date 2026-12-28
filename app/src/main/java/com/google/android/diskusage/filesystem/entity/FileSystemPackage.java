@@ -31,6 +31,7 @@ public class FileSystemPackage extends FileSystemEntry {
   long dataSize;
   long cacheSize;
   final int flags;
+  final boolean codeIncludesObb;
   ArrayList<FileSystemRoot> publicChildren = new ArrayList<>();
 
   public enum ChildType {
@@ -41,18 +42,25 @@ public class FileSystemPackage extends FileSystemEntry {
 
   public FileSystemPackage(
       String name, String pkg, long codeSize, long dataSize, long cacheSize, int flags) {
+    this(name, pkg, codeSize, dataSize, cacheSize, flags, true);
+  }
+
+  public FileSystemPackage(
+      String name,
+      String pkg,
+      long codeSize,
+      long dataSize,
+      long cacheSize,
+      int flags,
+      boolean codeIncludesObb) {
     super(null, name);
     this.pkg = pkg;
     this.cacheSize = cacheSize;
-    this.dataSize = dataSize - cacheSize;
+    this.dataSize = Math.max(0, dataSize - cacheSize);
     this.flags = flags;
+    this.codeIncludesObb = codeIncludesObb;
     if ((flags & ApplicationInfo.FLAG_SYSTEM) != 0
         && (flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0) {
-      codeSize = 0;
-    }
-
-    // TODO: not sure what happens here
-    if ((flags & ApplicationInfo.FLAG_EXTERNAL_STORAGE) != 0) {
       codeSize = 0;
     }
     this.codeSize = codeSize;
@@ -84,13 +92,17 @@ public class FileSystemPackage extends FileSystemEntry {
   @Override
   public FileSystemEntry create() {
     return new FileSystemPackage(this.name, this.pkg, this.codeSize, this.dataSize, this.cacheSize,
-                                 this.flags);
+                                 this.flags, this.codeIncludesObb);
   }
 
   public void addPublicChild(FileSystemRoot child, @NonNull ChildType type, long blockSize) {
     publicChildren.add(child);
     switch (type) {
-      case CODE: codeSize -= child.getSizeInBlocks() * blockSize;
+      case CODE:
+        if (!codeIncludesObb) {
+          break;
+        }
+        codeSize -= child.getSizeInBlocks() * blockSize;
         if (codeSize < 0) {
           Timber.d("addPublicChild: Code size negative %s for %s", codeSize, pkg);
           codeSize = 0;

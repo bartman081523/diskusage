@@ -50,6 +50,7 @@ import com.google.android.diskusage.datasource.fast.StatFsSourceImpl;
 import com.google.android.diskusage.filesystem.Apps2SDLoader;
 import com.google.android.diskusage.filesystem.BackgroundDelete;
 import com.google.android.diskusage.filesystem.mnt.MountPoint;
+import com.google.android.diskusage.filesystem.mnt.RootMountPoint;
 import com.google.android.diskusage.core.NativeScanner;
 import com.google.android.diskusage.R;
 import com.google.android.diskusage.opengl.RendererManager;
@@ -725,14 +726,22 @@ public class DiskUsage extends LoadableActivity {
       Collections.addAll(entries, rootElement.children);
     }
 
-    if (mountPoint.hasApps()) {
+    FileSystemEntry[] appList = null;
+    boolean showApps = mountPoint.hasApps();
+    if (showApps || !(mountPoint instanceof RootMountPoint)) {
+      appList = loadApps2SD(stats.blockSize, mountPoint);
+      if (appList != null && appList.length > 0) {
+        showApps = true;
+      }
+    }
+
+    if (showApps) {
       FileSystemRoot media = (FileSystemRoot) FileSystemRoot.makeNode(
           getString(R.string.graph_media), mountPoint.getRoot(), false).setChildren(entries.toArray(new FileSystemEntry[0]),
               stats.blockSize);
       entries = new ArrayList<>();
       entries.add(media);
 
-      FileSystemEntry[] appList = loadApps2SD(stats.blockSize);
       if (appList != null) {
         moveAppData(appList, media, stats.blockSize);
         FileSystemEntry apps = FileSystemEntry.makeNode(null, getString(R.string.graph_apps)).setChildren(appList, stats.blockSize);
@@ -765,8 +774,12 @@ public class DiskUsage extends LoadableActivity {
   }
 
   protected FileSystemEntry[] loadApps2SD(long blockSize) {
+    return loadApps2SD(blockSize, null);
+  }
+
+  protected FileSystemEntry[] loadApps2SD(long blockSize, MountPoint mountPoint) {
     try {
-      return (new Apps2SDLoader(this).load(blockSize));
+      return (new Apps2SDLoader(this, mountPoint).load(blockSize));
     } catch (Throwable t) {
       Timber.e(t, "loadApps2SD: Problem loading apps2sd info");
       return null;
@@ -826,14 +839,21 @@ public class DiskUsage extends LoadableActivity {
         "Cache", FileSystemPackage.ChildType.CACHE, blockSize);
     moveAppDirectory(apps, media, canonicalPath(getCodeCacheDir()),
         "CodeCache", FileSystemPackage.ChildType.CACHE, blockSize);
-    moveAppDirectory(apps, media, canonicalPath(getExternalCacheDir()),
-        "ExternalCache", FileSystemPackage.ChildType.CACHE, blockSize);
     moveAppDirectory(apps, media, canonicalPath(getDataDir()),
         "Data", FileSystemPackage.ChildType.DATA, blockSize);
     moveAppDirectory(apps, media, canonicalPath(getFilesDir()),
         "InternalFiles", FileSystemPackage.ChildType.DATA, blockSize);
-    moveAppDirectory(apps, media, canonicalPath(getExternalFilesDir(null)),
-        "Files", FileSystemPackage.ChildType.DATA, blockSize);
+
+    for (File cacheDir : getExternalCacheDirs()) {
+      if (cacheDir == null) continue;
+      moveAppDirectory(apps, media, canonicalPath(cacheDir),
+          "ExternalCache", FileSystemPackage.ChildType.CACHE, blockSize);
+    }
+    for (File filesDir : getExternalFilesDirs(null)) {
+      if (filesDir == null) continue;
+      moveAppDirectory(apps, media, canonicalPath(filesDir),
+          "Files", FileSystemPackage.ChildType.DATA, blockSize);
+    }
 
     for (File mediaDir : getExternalMediaDirs()) {
       if (mediaDir == null) continue;

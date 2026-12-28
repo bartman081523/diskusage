@@ -29,9 +29,11 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.storage.StorageManager;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import com.google.android.diskusage.filesystem.entity.FileSystemEntry;
 import com.google.android.diskusage.filesystem.entity.FileSystemPackage;
+import com.google.android.diskusage.filesystem.mnt.MountPoint;
 import com.google.android.diskusage.ui.DiskUsage;
 import com.google.android.diskusage.ui.common.ScanProgressDialog;
 import timber.log.Timber;
@@ -39,9 +41,11 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 /**
- * Collects the storage footprint of every installed application.
+ * Collects the storage footprint of every installed application for a given
+ * {@link MountPoint}.
  *
  * <p>Historically this used {@code UsageStatsManager.queryUsageStats()} which
  * only returns applications the user interacted with recently. On modern
@@ -50,16 +54,27 @@ import java.util.List;
  * provides accurate code/data/cache sizes. If the usage-access app-op has not
  * been granted, the loader degrades gracefully to the APK size on disk instead
  * of dropping the application entirely.
+ *
+ * <p>Apps moved to an external SD card (via legacy {@code /mnt/asec} /
+ * {@code FLAG_EXTERNAL_STORAGE} or adoptable storage) are also accounted for
+ * on the SD card volume instead of silently disappearing.
  */
 public class Apps2SDLoader {
 
   private final DiskUsage diskUsage;
+  @Nullable
+  private final MountPoint mountPoint;
   private CharSequence lastAppName = "";
   private boolean switchToSecondary = true;
   private int numLoadedPackages = 0;
 
   public Apps2SDLoader(DiskUsage activity) {
+    this(activity, null);
+  }
+
+  public Apps2SDLoader(DiskUsage activity, @Nullable MountPoint mountPoint) {
     this.diskUsage = activity;
+    this.mountPoint = mountPoint;
   }
 
   public FileSystemEntry[] load(final long blockSize) throws Throwable {
@@ -69,6 +84,19 @@ public class Apps2SDLoader {
       packages = packageManager.getInstalledPackages(0);
     } catch (Throwable t) {
       Timber.e(t, "load: cannot list installed packages");
+      return new FileSystemEntry[0];
+    }
+
+    final boolean primaryVolume = mountPoint == null || mountPoint.hasApps();
+    final UUID volumeUuid = resolveVolumeUuid();
+    final boolean adoptableVolume =
+        !primaryVolume && volumeUuid != null && !StorageManager.UUID_DEFAULT.equals(volumeUuid);
+    final UUID targetStatsUuid = primaryVolume
+        ? (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? StorageManager.UUID_DEFAULT : null)
+        : (adoptableVolume ? volumeUuid : null);
+    final boolean allowAsecApps = !primaryVolume && !adoptableVolume && isAsecHostVolume();
+
+    if (!primaryVolume && !adoptableVolume && !allowAsecApps) {
       return new FileSystemEntry[0];
     }
 
@@ -102,10 +130,17 @@ public class Apps2SDLoader {
       for (PackageInfo info : packages) {
         ApplicationInfo metadata = info.applicationInfo;
         if (metadata == null) continue;
-        // Do not try to report on apps that are hidden from the launcher and
-        // have no data at all (instant apps, stubs, ...).
         String pkg = info.packageName;
         if (pkg == null) continue;
+
+        final boolean isExternalAsec =
+            AppStorageHelper.isExternalAsecApp(metadata.flags, metadata.sourceDir);
+        final boolean matchesVolumeUuid = matchesVolumeUuid(metadata, targetStatsUuid, primaryVolume);
+
+        if (!AppStorageHelper.shouldIncludeAppOnVolume(
+            primaryVolume, adoptableVolume, matchesVolumeUuid, isExternalAsec, allowAsecApps)) {
+          continue;
+        }
 
         final String appName;
         try {
@@ -117,19 +152,24 @@ public class Apps2SDLoader {
           lastAppName = appName;
         }
 
-        long apkBytes = apkSizeOf(metadata);
+        long apkFileBytes = apkSizeOf(metadata);
+        long statsAppBytes = 0;
         long dataBytes = 0;
         long cacheBytes = 0;
+        boolean usedStorageStats = false;
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !statsAccessDenied) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+            && !statsAccessDenied
+            && targetStatsUuid != null) {
           try {
-            long[] stats = queryStorageStats(pkg, apkBytes);
-            apkBytes = stats[0];
+            long[] stats = queryStorageStats(targetStatsUuid, pkg, apkFileBytes);
+            statsAppBytes = stats[0];
             dataBytes = stats[1];
             cacheBytes = stats[2];
+            usedStorageStats = true;
             if (numLoadedPackages == 0) {
               Timber.d("load: storage stats available, first app %s -> apk=%s data=%s cache=%s",
-                  pkg, apkBytes, dataBytes, cacheBytes);
+                  pkg, statsAppBytes, dataBytes, cacheBytes);
             }
           } catch (SecurityException e) {
             // Usage access not granted: keep listing apps, only sizes degrade.
@@ -140,13 +180,24 @@ public class Apps2SDLoader {
           }
         }
 
-        if (apkBytes + dataBytes + cacheBytes <= 0) {
+        long codeBytes = AppStorageHelper.computeCodeBytesForVolume(
+            primaryVolume, adoptableVolume, isExternalAsec, statsAppBytes, apkFileBytes);
+
+        if (!primaryVolume && !adoptableVolume) {
+          // Legacy /mnt/asec apps keep their internal data on /data; any
+          // SD-card Android/data or OBB folders are attached by moveAppData().
+          dataBytes = 0;
+          cacheBytes = 0;
+        }
+
+        if (codeBytes + dataBytes + cacheBytes <= 0) {
           numLoadedPackages++;
           continue;
         }
 
+        boolean codeIncludesObb = usedStorageStats && codeBytes > 0;
         FileSystemPackage p = new FileSystemPackage(
-            appName, pkg, apkBytes, dataBytes, cacheBytes, metadata.flags);
+            appName, pkg, codeBytes, dataBytes, cacheBytes, metadata.flags, codeIncludesObb);
         p.applyFilter(blockSize);
         entries.add(p);
         numLoadedPackages++;
@@ -160,14 +211,62 @@ public class Apps2SDLoader {
     return result;
   }
 
-  /** @return {apkBytes, dataBytes, cacheBytes} */
+  @Nullable
+  private UUID resolveVolumeUuid() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || mountPoint == null) {
+      return null;
+    }
+    StorageManager sm = (StorageManager) diskUsage.getSystemService(Context.STORAGE_SERVICE);
+    if (sm == null) return null;
+    try {
+      return sm.getUuidForPath(new File(mountPoint.getRoot()));
+    } catch (Throwable t) {
+      // Expected for portable FAT32/exFAT SD cards (they have no adoptable UUID).
+      return null;
+    }
+  }
+
+  private boolean isAsecHostVolume() {
+    if (mountPoint == null || mountPoint.hasApps()) return false;
+    if (new File(mountPoint.getRoot(), ".android_secure").exists()) {
+      return true;
+    }
+    // Fallback if .android_secure is hidden by SELinux: pick the first removable
+    // volume unless another non-primary volume visibly hosts .android_secure.
+    MountPoint firstRemovable = null;
+    for (MountPoint mp : MountPoint.getMountPoints(diskUsage)) {
+      if (mp.hasApps()) continue;
+      if (new File(mp.getRoot(), ".android_secure").exists()) {
+        return mp.getRoot().equals(mountPoint.getRoot());
+      }
+      if (firstRemovable == null && mp.isRemovable()) {
+        firstRemovable = mp;
+      }
+    }
+    return firstRemovable != null && firstRemovable.getRoot().equals(mountPoint.getRoot());
+  }
+
+  private static boolean matchesVolumeUuid(
+      @NonNull ApplicationInfo info, @Nullable UUID targetUuid, boolean primaryVolume) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+      return primaryVolume;
+    }
+    if (targetUuid == null) {
+      return false;
+    }
+    UUID appUuid = info.storageUuid != null ? info.storageUuid : StorageManager.UUID_DEFAULT;
+    return targetUuid.equals(appUuid);
+  }
+
+  /** @return {appBytes, dataBytes, cacheBytes} */
   @RequiresApi(Build.VERSION_CODES.O)
-  private long[] queryStorageStats(String pkg, long apkBytes) throws Exception {
+  private long[] queryStorageStats(@NonNull UUID storageUuid, String pkg, long apkBytes)
+      throws Exception {
     StorageStatsManager manager =
         (StorageStatsManager) diskUsage.getSystemService(Context.STORAGE_STATS_SERVICE);
     if (manager == null) return new long[] {apkBytes, 0, 0};
     StorageStats stats = manager.queryStatsForPackage(
-        StorageManager.UUID_DEFAULT, pkg, android.os.Process.myUserHandle());
+        storageUuid, pkg, android.os.Process.myUserHandle());
     return new long[] {
         Math.max(apkBytes, stats.getAppBytes()),
         stats.getDataBytes(),
