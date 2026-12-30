@@ -15,3 +15,8 @@
 -keep class com.google.android.diskusage.datasource.fast.NativeScannerStream$NativeSink {
     void onData(byte[]);
 }
+
+# Started by name through app_process for root scans.
+-keep class com.google.android.diskusage.datasource.fast.RootScanner {
+    public static void main(java.lang.String[]);
+}

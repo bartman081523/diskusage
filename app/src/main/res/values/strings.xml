@@ -103,6 +103,7 @@
     <string name="dialog_all_files_access_desc">To analyse the whole storage DiskUsage NG needs the "All files access" permission.\n\nOpen Settings and allow access for DiskUsage, then return to this screen.</string>
     <string name="show_hide_mount_points">Show/hide mount points</string>
     <string name="root_required">Root required</string>
+    <string name="root_scan_failed">Root scan failed. Check that root access is granted to this app.</string>
     <string name="usage_info">Used %1$s of %2$s (%3$d%%)</string>
     <string name="usage_info_unknown">Used &lt;no information&gt;</string>
     <string name="scan_interrupted">Scan interrupted</string>
