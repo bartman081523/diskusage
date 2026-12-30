@@ -30,6 +30,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+* **Root scans never ran as root**: `su` was asked to execute `libscan.so`, which
+  is a JNI library and is not extracted from the APK. The scanner now runs in an
+  `app_process` started by `su`. It uses the mount namespace of init, so that the
+  data of all apps is visible below `/data`, and counts bind mounted directories
+  such as `/data/data` and `/data/user/0` once. If a root scan fails, an error is
+  shown instead of the nearly empty result of an unprivileged scan.
 * **"Show" on a folder crashed the system Files app on Android 7.1-9**:
   DocumentsUI's `Metrics.sanitizeRoot()` calls `DocumentsContract.getRootId()` on
   document URIs and throws `IllegalArgumentException: Invalid URI` (fixed in

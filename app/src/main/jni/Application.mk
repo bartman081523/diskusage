@@ -1,6 +1,6 @@
 # ndk-build configuration for the scanner helper.
 #
-# The library is loaded through System.loadLibrary(), no longer executed as a
+# The library is loaded through System.loadLibrary(), never executed as a
 # child process, so the default (compressed, aligned) packaging is fine.
 
 APP_PLATFORM := android-24

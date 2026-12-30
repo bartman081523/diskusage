@@ -17,8 +17,9 @@ import java.io.PipedOutputStream
  * streamed chunk by chunk into a pipe, so the parser and the progress dialog see
  * data while the scan is still running. The historical approach — executing the
  * shared library as a child process — does not work on Android 10+ (the ELF has
- * no startup routine and the platform forbids executing app binaries); it is
- * only attempted for root mode.
+ * no startup routine and the platform forbids executing app binaries). Root mode
+ * therefore runs the same JNI code in an `app_process` started by `su`, see
+ * [RootScanner].
  */
 class NativeScannerStream private constructor(
     private val input: InputStream,
@@ -83,7 +84,6 @@ class NativeScannerStream private constructor(
     }
 
     companion object Factory {
-        private const val LIBSCAN = "libscan.so"
         private const val EXIT_TIMEOUT_MS = 5_000L
         private const val CLOSE_TIMEOUT_MS = 1_000L
         private const val POLL_INTERVAL_MS = 20L
@@ -103,16 +103,9 @@ class NativeScannerStream private constructor(
             if (rootRequired && isDeviceRooted()) {
                 return runScannerAsRoot(path)
             }
-            if (nativeAvailable) {
-                try {
-                    return nativeScanner(path)
-                } catch (t: Throwable) {
-                    Timber.w(t, "native scan of %s could not be started", path)
-                }
-            }
-            // Fall back to the child process; the caller falls back to the Java
-            // scanner if this fails as well.
-            return runScanner(path)
+            // The caller falls back to the Java scanner.
+            if (!nativeAvailable) throw IOException("libscan.so is not available")
+            return nativeScanner(path)
         }
 
         private fun nativeScanner(path: String): NativeScannerStream {
@@ -123,7 +116,7 @@ class NativeScannerStream private constructor(
             val producer = Thread({
                 var complete = false
                 try {
-                    complete = scanNative(path, sink)
+                    complete = scanNative(path, sink, false)
                 } catch (t: Throwable) {
                     Timber.w(t, "native scan of %s failed", path)
                 } finally {
@@ -140,26 +133,26 @@ class NativeScannerStream private constructor(
 
         /**
          * Runs the tree walker in-process and streams the serialised tree into
-         * [sink]. Returns false when the walk was aborted.
+         * [sink]. With [skipBindMounts] a directory that is reachable through
+         * several bind mounts is only reported once. Returns false when the walk
+         * was aborted.
          */
         @JvmStatic
-        private external fun scanNative(path: String, sink: NativeSink): Boolean
+        private external fun scanNative(
+            path: String, sink: NativeSink, skipBindMounts: Boolean
+        ): Boolean
 
-        private fun runScanner(root: String): NativeScannerStream {
-            val libscanPath = "${appContext.applicationInfo.nativeLibraryDir}/$LIBSCAN"
-            val process = ProcessBuilder(libscanPath, root).start()
-            return NativeScannerStream(process.inputStream, process, null)
-        }
+        /** Scans [path] into [out]; the caller must have loaded `libscan.so`. */
+        internal fun scanTo(path: String, out: OutputStream): Boolean =
+            scanNative(path, NativeSink(out), true)
 
         private fun runScannerAsRoot(root: String): NativeScannerStream {
-            val libscanPath = "${appContext.applicationInfo.nativeLibraryDir}/$LIBSCAN"
             val su = arrayOf("su", "/system/bin/su", "/system/xbin/su").firstNotNullOfOrNull { candidate ->
                 runCatching { ProcessBuilder(candidate).start() }.getOrNull()
             } ?: throw IOException("No su binary found")
 
             su.outputStream.use { out ->
-                out.write("$libscanPath $root\n".toByteArray())
-                out.write("exit\n".toByteArray())
+                out.write(RootScanner.command(appContext.applicationInfo.sourceDir, root).toByteArray())
                 out.flush()
             }
             return NativeScannerStream(su.inputStream, su, null)

@@ -94,6 +94,7 @@
     <string name="dialog_all_files_access_desc">Um den gesamten Speicher zu analysieren, braucht DiskUsage NG den Zugriff auf alle Dateien.\n\nÖffne die Einstellungen und erlaube DiskUsage NG den Zugriff, dann kehre zu diesem Bildschirm zurück.</string>
     <string name="show_hide_mount_points">Einhängepunkte ein-/ausblenden</string>
     <string name="root_required">Root erforderlich</string>
+    <string name="root_scan_failed">Root-Scan fehlgeschlagen. Bitte prüfen, ob der App Root-Zugriff gewährt wurde.</string>
     <string name="usage_info">Belegt: %1$s von %2$s (%3$d%%)</string>
     <string name="usage_info_unknown">Belegt: &lt;keine Angabe&gt;</string>
     <string name="scan_interrupted">Scan abgebrochen</string>

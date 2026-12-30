@@ -31,8 +31,8 @@
  * a child process ("rename it to lib*.so so Android lets you exec it"). That
  * stopped working: the resulting ELF is a shared object without a startup
  * routine, so exec() crashes immediately on modern Android. The tree walk is
- * now called through JNI; the child process path is only kept as a last resort
- * for root mode.
+ * now always called through JNI, either inside the app or, for root mode, inside
+ * an app_process started by su (see RootScanner.kt).
  */
 
 #include <sys/types.h>
@@ -65,6 +65,13 @@ static JNIEnv *sink_env;
 static jobject sink_object;
 static jmethodID sink_on_data;
 static int sink_aborted;
+
+/* Inodes of the directories visited so far, 0 = free slot. Only used when
+   skip_bind_mounts is set. */
+static int skip_bind_mounts;
+static ino_t *seen_dirs;
+static size_t seen_count;
+static size_t seen_cap;
 
 struct Entity {
   long long sizeInBlocks;
@@ -135,10 +142,6 @@ static void out_reset(void) {
 
 static void flush_output(void) {
   if (out_len == 0) return;
-  if (sink_env == NULL || sink_object == NULL || sink_on_data == NULL) {
-    /* Buffered mode (main(): write everything at the end). */
-    return;
-  }
   jbyteArray chunk = (*sink_env)->NewByteArray(sink_env, (jsize) out_len);
   if (chunk == NULL) {
     (*sink_env)->ExceptionClear(sink_env);
@@ -211,12 +214,52 @@ static struct Entity *make_entity_internal(const char *path, struct stat *stbuf)
   return e;
 }
 
+static size_t seen_slot(const ino_t *table, size_t cap, ino_t ino) {
+  size_t i = (size_t) (((unsigned long long) ino * 0x9E3779B97F4A7C15ull) >> 32)
+      & (cap - 1);
+  while (table[i] != 0 && table[i] != ino) i = (i + 1) & (cap - 1);
+  return i;
+}
+
+/* Remembers a directory. Returns 1 if it was visited before. */
+static int seen_before(ino_t ino) {
+  if (ino == 0) return 0;
+  if (seen_count * 2 >= seen_cap) {
+    size_t new_cap = seen_cap ? seen_cap * 2 : 4096;
+    ino_t *grown = (ino_t *) calloc(new_cap, sizeof(ino_t));
+    if (grown == NULL) return 0;
+    for (size_t i = 0; i < seen_cap; i++) {
+      if (seen_dirs[i] != 0) grown[seen_slot(grown, new_cap, seen_dirs[i])] = seen_dirs[i];
+    }
+    free(seen_dirs);
+    seen_dirs = grown;
+    seen_cap = new_cap;
+  }
+  size_t slot = seen_slot(seen_dirs, seen_cap, ino);
+  if (seen_dirs[slot] == ino) return 1;
+  seen_dirs[slot] = ino;
+  seen_count++;
+  return 0;
+}
+
+static void seen_reset(void) {
+  free(seen_dirs);
+  seen_dirs = NULL;
+  seen_count = 0;
+  seen_cap = 0;
+}
+
 static struct Entity *make_entity(const char *path) {
   struct stat stbuf;
   /* lstat(): symbolic links are reported as links and never followed, so a
      link does not "take" the space of its target. */
   if (lstat(path, &stbuf) < 0) return NULL;
   if (stbuf.st_dev != dev) return NULL;
+  /* Directories cannot be hard linked, so meeting one twice means that it is
+     bind mounted, e.g. /data/data and /data/user/0. Count it only once. */
+  if (skip_bind_mounts && S_ISDIR(stbuf.st_mode) && seen_before(stbuf.st_ino)) {
+    return NULL;
+  }
   return make_entity_internal(path, &stbuf);
 }
 
@@ -311,11 +354,15 @@ static void scan_tree(const char *path) {
  * `sink.onData(byte[])`. The Java side consumes them incrementally, so the
  * progress dialog updates while the scan is running.
  *
+ * `skip_binds` must only be set for real file systems: inode numbers of the FUSE
+ * mounted shared storage are not guaranteed to be unique.
+ *
  * Returns JNI_TRUE when the whole tree was delivered.
  */
 JNIEXPORT jboolean JNICALL
 Java_com_google_android_diskusage_datasource_fast_NativeScannerStream_scanNative(
-    JNIEnv *env, jclass clazz, jstring jpath, jobject sink) {
+    JNIEnv *env, jclass clazz, jstring jpath, jobject sink,
+    jboolean skip_binds) {
   (void) clazz;
   const char *path = (*env)->GetStringUTFChars(env, jpath, NULL);
   if (path == NULL) return JNI_FALSE;
@@ -336,9 +383,11 @@ Java_com_google_android_diskusage_datasource_fast_NativeScannerStream_scanNative
   sink_env = env;
   sink_object = sink;
   sink_on_data = on_data;
+  skip_bind_mounts = skip_binds == JNI_TRUE;
   out_reset();
   scan_tree(path);
   flush_output();
+  seen_reset();
   jboolean complete = (!sink_aborted && !out_overflow) ? JNI_TRUE : JNI_FALSE;
   sink_env = NULL;
   sink_object = NULL;
@@ -350,25 +399,4 @@ Java_com_google_android_diskusage_datasource_fast_NativeScannerStream_scanNative
   pthread_mutex_unlock(&out_lock);
   (*env)->ReleaseStringUTFChars(env, jpath, path);
   return complete;
-}
-
-/* Fallback entry point for the legacy child-process mode. */
-int main(int argc, char **argv) {
-  if (argc < 2) {
-    fprintf(stderr, "Usage: %s <directory>\n", argv[0]);
-    return 1;
-  }
-  if (strchr(argv[1], '/') == NULL) {
-    fprintf(stderr, "Need an absolute path\n");
-    return 1;
-  }
-  out_reset();
-  scan_tree(argv[1]);
-  if (out_len > 0) {
-    fwrite(out_buf, 1, out_len, stdout);
-    fflush(stdout);
-  }
-  free(out_buf);
-  out_buf = NULL;
-  return out_overflow ? 2 : 0;
 }

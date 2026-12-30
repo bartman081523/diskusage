@@ -701,7 +701,7 @@ public class DiskUsage extends LoadableActivity {
     int heap = getMemoryQuota();
 
     FileSystemEntry rootElement;
-    Runnable progressUpdater;
+    Runnable progressUpdater = null;
     try {
       final NativeScanner scanner = new NativeScanner(this, stats.blockSize, stats.busyBlocks, heap);
       progressUpdater = makeProgressUpdater(scanner, stats);
@@ -712,6 +712,11 @@ public class DiskUsage extends LoadableActivity {
         throw new IOException("Native scanner returned no data");
       }
     } catch (IOException | RuntimeException e) {
+      if (progressUpdater != null) handler.removeCallbacks(progressUpdater);
+      if (mountPoint.isRootRequired()) {
+        // The Java scanner runs without root and would show a nearly empty tree.
+        throw new IOException(getString(R.string.root_scan_failed), e);
+      }
       Timber.w(e, "Native scan failed, falling back to the Java scanner");
       final Scanner scanner = new Scanner(20, stats.blockSize, stats.busyBlocks, heap);
       progressUpdater = makeProgressUpdater(scanner, stats);
